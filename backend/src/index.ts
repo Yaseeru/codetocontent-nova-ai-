@@ -2,6 +2,13 @@
 import dotenv from 'dotenv';
 dotenv.config();
 
+// Polyfill for pdf-parse DOMMatrix issue
+if (typeof global.DOMMatrix === 'undefined') {
+     (global as any).DOMMatrix = class DOMMatrix {
+          constructor() { }
+     };
+}
+
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';

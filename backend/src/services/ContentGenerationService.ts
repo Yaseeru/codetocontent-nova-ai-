@@ -1,4 +1,4 @@
-import { GoogleGenAI } from '@google/genai';
+import { NovaService, NovaResponse } from './NovaService';
 import mongoose from 'mongoose';
 import { Analysis, IAnalysis } from '../models/Analysis';
 import { Content, IContent, Platform, ContentFormat, Tweet } from '../models/Content';
@@ -36,12 +36,10 @@ export interface RefineContentParams {
 }
 
 export class ContentGenerationService {
-     private ai: GoogleGenAI;
-     private apiKey: string;
+     private novaService: NovaService;
 
-     constructor(apiKey: string) {
-          this.apiKey = apiKey;
-          this.ai = new GoogleGenAI({ apiKey });
+     constructor() {
+          this.novaService = new NovaService();
      }
 
      /**
@@ -131,7 +129,7 @@ export class ContentGenerationService {
                     }
 
                     // Call Gemini API with voice-aware prompt
-                    generatedText = await this.callGeminiAPI(prompt, CONTENT_CONFIG.GEMINI_TEMPERATURE, userId, 'content_generation');
+                    generatedText = await this.callNovaAPI(prompt, CONTENT_CONFIG.GEMINI_TEMPERATURE, userId, 'content_generation');
 
                     // Validate and truncate if necessary
                     generatedText = this.validateAndTruncateContent(generatedText);
@@ -143,7 +141,7 @@ export class ContentGenerationService {
                     });
                     // Fall back to generic generation
                     const prompt = this.constructContentPrompt(analysis, platform, effectiveUseEmojis);
-                    generatedText = await this.callGeminiAPI(prompt, CONTENT_CONFIG.GEMINI_TEMPERATURE, userId, 'content_generation');
+                    generatedText = await this.callNovaAPI(prompt, CONTENT_CONFIG.GEMINI_TEMPERATURE, userId, 'content_generation');
 
                     // Validate and truncate if necessary
                     generatedText = this.validateAndTruncateContent(generatedText);
@@ -151,7 +149,7 @@ export class ContentGenerationService {
           } else {
                // Use generic generation without voice profile
                const prompt = this.constructContentPrompt(analysis, platform, effectiveUseEmojis);
-               generatedText = await this.callGeminiAPI(prompt, CONTENT_CONFIG.GEMINI_TEMPERATURE, userId, 'content_generation');
+               generatedText = await this.callNovaAPI(prompt, CONTENT_CONFIG.GEMINI_TEMPERATURE, userId, 'content_generation');
 
                // Validate and truncate if necessary
                generatedText = this.validateAndTruncateContent(generatedText);
@@ -231,7 +229,7 @@ export class ContentGenerationService {
           }
 
           // Call Gemini API to generate thread
-          const response = await this.callGeminiAPI(
+          const response = await this.callNovaAPI(
                prompt,
                CONTENT_CONFIG.GEMINI_TEMPERATURE,
                userId,
@@ -294,7 +292,7 @@ export class ContentGenerationService {
           }
 
           // Call Gemini API to generate thread
-          const response = await this.callGeminiAPI(
+          const response = await this.callNovaAPI(
                prompt,
                CONTENT_CONFIG.GEMINI_TEMPERATURE,
                userId,
@@ -1123,7 +1121,7 @@ Respond with ONLY the post content. Do not include any explanations, metadata, o
           );
 
           // Call Gemini API for refinement
-          const refinedText = await this.callGeminiAPI(prompt, CONTENT_CONFIG.GEMINI_TEMPERATURE, userId, 'content_generation');
+          const refinedText = await this.callNovaAPI(prompt, CONTENT_CONFIG.GEMINI_TEMPERATURE, userId, 'content_generation');
 
           // Create new content version with incremented version number
           const refinedContent = new Content({
@@ -1180,41 +1178,36 @@ Respond with ONLY the refined content. Do not include any explanations, metadata
       * Note: Temperature parameter is accepted but not currently used by the Gemini SDK
       * Temperature is set between 0.7-0.9 as per requirements
       */
-     private async callGeminiAPI(prompt: string, temperature: number = 0.8, userId: string = 'unknown', operation: 'content_generation' | 'tone_shift_detection' = 'content_generation'): Promise<string> {
+     private async callNovaAPI(prompt: string, temperature: number = 0.8, userId: string = 'unknown', operation: 'content_generation' | 'tone_shift_detection' = 'content_generation'): Promise<string> {
           const startTime = Date.now();
           let success = false;
           let errorMessage: string | undefined;
 
           try {
-               const response = await this.ai.models.generateContent({
-                    model: 'gemini-3-flash-preview',
-                    contents: prompt,
+               const response: NovaResponse = await this.novaService.generateContent({
+                    prompt,
+                    temperature,
+                    maxTokens: 4096,
+                    topP: 0.9
                });
-
-               if (!response.text) {
-                    throw new Error('Gemini API returned empty response');
-               }
 
                success = true;
                const latencyMs = Date.now() - startTime;
 
-               // Estimate token usage (rough approximation)
-               const promptTokens = Math.ceil(prompt.split(/\s+/).length * MONITORING_CONFIG.TOKEN_ESTIMATION_MULTIPLIER);
-               const completionTokens = Math.ceil(response.text.split(/\s+/).length * MONITORING_CONFIG.TOKEN_ESTIMATION_MULTIPLIER);
-
-               // Log Gemini API call
+               // Log Nova API call
                logger.logGeminiAPICall({
                     operation,
                     userId,
-                    promptTokens,
-                    completionTokens,
-                    totalTokens: promptTokens + completionTokens,
+                    promptTokens: response.inputTokens,
+                    completionTokens: response.outputTokens,
+                    totalTokens: response.totalTokens,
                     latencyMs,
                     success: true,
                     timestamp: new Date(),
                });
 
-               return response.text.trim();
+               return response.text;
+
           } catch (error: any) {
                success = false;
                errorMessage = error.message || 'Unknown error';
@@ -1224,22 +1217,16 @@ Respond with ONLY the refined content. Do not include any explanations, metadata
                logger.logGeminiAPICall({
                     operation,
                     userId,
-                    promptTokens: Math.ceil(prompt.split(/\s+/).length * MONITORING_CONFIG.TOKEN_ESTIMATION_MULTIPLIER),
+                    promptTokens: 0,
                     completionTokens: 0,
-                    totalTokens: Math.ceil(prompt.split(/\s+/).length * MONITORING_CONFIG.TOKEN_ESTIMATION_MULTIPLIER),
+                    totalTokens: 0,
                     latencyMs,
                     success: false,
                     error: errorMessage,
                     timestamp: new Date(),
                });
 
-               if (error.message?.includes('429')) {
-                    throw new Error('Gemini API rate limit exceeded. Please try again later.');
-               }
-               if (error.message?.includes('401') || error.message?.includes('API key')) {
-                    throw new Error('Invalid Gemini API key.');
-               }
-               throw new Error(`Gemini API error: ${error.message || 'Unknown error'}`);
+               throw error;
           }
      }
 

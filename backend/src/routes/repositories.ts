@@ -143,15 +143,7 @@ router.post('/:id/analyze', async (req: Request, res: Response) => {
           }
 
           // Initialize analysis service
-          const geminiApiKey = process.env.GEMINI_API_KEY;
-          if (!geminiApiKey) {
-               return res.status(500).json({
-                    error: 'Configuration error',
-                    message: 'Gemini API key not configured',
-               });
-          }
-
-          const analysisService = new AnalysisService(geminiApiKey);
+          const analysisService = new AnalysisService();
 
           // Trigger analysis (this is async but we return immediately)
           const analysis = await analysisService.analyzeRepository(
@@ -242,15 +234,7 @@ router.get('/:id/analysis', async (req: Request, res: Response) => {
           }
 
           // Initialize analysis service
-          const geminiApiKey = process.env.GEMINI_API_KEY;
-          if (!geminiApiKey) {
-               return res.status(500).json({
-                    error: 'Configuration error',
-                    message: 'Gemini API key not configured',
-               });
-          }
-
-          const analysisService = new AnalysisService(geminiApiKey);
+          const analysisService = new AnalysisService();
 
           // Get analysis
           const analysis = await analysisService.getAnalysis(id, req.user.userId);
@@ -300,3 +284,4 @@ router.get('/:id/analysis', async (req: Request, res: Response) => {
 });
 
 export default router;
+

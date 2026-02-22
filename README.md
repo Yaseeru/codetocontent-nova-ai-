@@ -2,6 +2,8 @@
 
 > Create authentic, personalized X (Twitter) content with AI assistance.
 
+**🎉 Now powered by Amazon Nova AI via AWS Bedrock!** (Migrated from Google Gemini)
+
 CodeToContent is a developer-focused application that helps you create compelling social media content that sounds authentically like you—not generic AI. The system analyzes your GitHub repositories and learns your unique writing style to help you communicate what you're building, why it matters, and what's new to both technical and non-technical audiences.
 
 ## ✨ Features
@@ -9,11 +11,11 @@ CodeToContent is a developer-focused application that helps you create compellin
 ### Core Features
 - **🔐 GitHub OAuth Authentication** - Seamless login with your GitHub account
 - **📊 Repository Analysis** - Deep analysis of code structure, commits, PRs, and documentation
-- **🤖 AI-Powered Content Generation** - Uses Gemini 3.0 to create compelling narratives
+- **🤖 AI-Powered Content Generation** - Uses Amazon Nova Pro via AWS Bedrock to create compelling narratives
 - **🎨 X (Twitter) Optimized** - Generate optimized content for X (Twitter)
 - **🎤 Voice Profile** - Personalized content generation using your unique writing style
 - **✏️ Content Refinement** - Edit and refine generated content with AI assistance
-- **📸 Visual Intelligence** - Generate beautiful code snapshot images (NEW!)
+- **📸 Visual Intelligence** - Generate beautiful code snapshot images
 - **🌙 Dark Theme UI** - Clean, minimal interface inspired by Raycast
 - **💾 Persistent Storage** - MongoDB stores analyses and content for future reference
 
@@ -70,7 +72,7 @@ Transform your code into beautiful, shareable images that boost engagement on X 
 - **Database**: MongoDB with Mongoose ODM
 - **Cache**: Redis (for profile caching and distributed locks)
 - **Queue**: Bull/BullMQ (for asynchronous learning jobs)
-- **AI**: Google Gemini 3.0 API
+- **AI**: Amazon Nova Pro via AWS Bedrock
 - **Authentication**: GitHub OAuth 2.0
 - **Testing**: Jest, fast-check (property-based testing), React Testing Library, Supertest
 
@@ -177,7 +179,7 @@ code-to-content/
 - **Redis** (local or Redis Cloud) - Required for Voice Engine - See Redis Setup section below
 - **Puppeteer Dependencies** - Required for Visual Intelligence (Chromium, system libraries)
 - **GitHub OAuth App** credentials
-- **Google Gemini API** key
+- **AWS Bedrock API Key** - For Amazon Nova AI
 
 ### Installation
 
@@ -343,10 +345,16 @@ The project uses a comprehensive testing approach:
 # Use connection string: mongodb://localhost:27017/code-to-content
 ```
 
-### Gemini API Setup
+### AWS Bedrock API Setup
 
-1. Get API key from [Google AI Studio](https://aistudio.google.com/app/apikey)
-2. Add to `backend/.env` as `GEMINI_API_KEY`
+1. Go to [AWS Console](https://console.aws.amazon.com/)
+2. Navigate to Amazon Bedrock
+3. Generate an API key (Bearer Token)
+4. Add to `backend/.env` as `AWS_BEARER_TOKEN_BEDROCK`
+5. Set region: `AWS_BEDROCK_REGION=us-east-1`
+6. Set model: `AWS_BEDROCK_MODEL_ID=us.amazon.nova-pro-v1:0`
+
+**Note:** Amazon Nova models are auto-enabled when first invoked. No manual model access request needed.
 
 ### Environment Variables
 
@@ -372,8 +380,10 @@ GITHUB_CALLBACK_URL=http://localhost:3001/api/auth/callback
 # JWT Configuration
 JWT_SECRET=your_jwt_secret_key_here_min_32_chars
 
-# Gemini API Configuration
-GEMINI_API_KEY=your_gemini_api_key
+# Amazon Nova AI Configuration (AWS Bedrock)
+AWS_BEDROCK_REGION=us-east-1
+AWS_BEDROCK_MODEL_ID=us.amazon.nova-pro-v1:0
+AWS_BEARER_TOKEN_BEDROCK=your_aws_bedrock_api_key
 
 # Redis Configuration (Voice Engine)
 REDIS_URL=redis://localhost:6379
@@ -394,8 +404,8 @@ PROFILE_CACHE_TTL_SECONDS=3600        # Profile cache duration (default: 3600 = 
 EVOLUTION_CACHE_TTL_SECONDS=300       # Evolution score cache duration (default: 300 = 5 min)
 MAX_EDIT_METADATA_PER_USER=50         # Max stored edits per user (default: 50)
 MAX_PROFILE_VERSIONS=10               # Max profile versions for rollback (default: 10)
-GEMINI_TEMPERATURE=0.8                # Gemini temperature for voice generation (default: 0.8)
-GEMINI_MAX_TOKENS=8000                # Max prompt tokens (default: 8000)
+AI_TEMPERATURE=0.8                    # Nova temperature for content generation (default: 0.8)
+AI_MAX_TOKENS=4096                    # Max output tokens (default: 4096)
 ```
 
 **Optional (Visual Intelligence):**
@@ -476,7 +486,7 @@ docker run -d -p 6379:6379 redis:latest
   - Pull requests (last 30)
   - File structure
   - Package dependencies
-- Gemini AI analyzes the data and generates structured summary:
+- Amazon Nova AI analyzes the data and generates structured summary:
   - Problem statement
   - Target audience
   - Core functionality
@@ -488,7 +498,7 @@ docker run -d -p 6379:6379 redis:latest
 ### 3. Content Generation
 - User selects repository
 - If user has a Voice Profile, system uses personalized style
-- Gemini AI generates platform-specific content
+- Amazon Nova AI generates platform-specific content
 - Content optimized for X: 200-500 characters, concise and engaging
 - **First-time users:** Content will be generic until you train your voice profile
 
@@ -505,7 +515,7 @@ docker run -d -p 6379:6379 redis:latest
 ### 5. Visual Intelligence (Code Snapshots)
 - User clicks "Generate Snapshots" for a repository
 - System analyzes code structure and recent changes
-- Gemini AI scores snippets based on:
+- Amazon Nova AI scores snippets based on:
   - Cyclomatic complexity
   - Architectural centrality
   - Recent additions or refactors
@@ -547,7 +557,7 @@ The Voice Engine is an intelligent learning system that transforms CodeToContent
 **Path A: Quick Start with Samples**
 - Paste any writing sample (minimum 300 characters)
 - Upload files (.txt, .md, .pdf with minimum 500 characters)
-- System extracts style metrics using Gemini AI
+- System extracts style metrics using Amazon Nova AI
 - Profile Evolution Score starts at 20-40%
 
 **Path B: Choose a Voice Archetype**
@@ -575,7 +585,7 @@ When you have a Style Profile, content generation uses **Few-Shot Prompting**:
    - Common phrases you use
    - Phrases you avoid (banned phrases)
    - Sample writings as examples
-3. Gemini AI generates content matching your authentic voice
+3. Amazon Nova AI generates content matching your authentic voice
 4. Voice Strength control (0-100%) lets you blend personal style with variation
 
 **Fallback:** If profile is missing or generation fails, system uses generic generation.
@@ -588,7 +598,7 @@ When you have a Style Profile, content generation uses **Few-Shot Prompting**:
 - **Sentence Length Changes**: Do you consistently shorten or lengthen sentences?
 - **Emoji Usage**: Do you add or remove emojis?
 - **Structure Modifications**: Do you add bullet points, paragraphs, or formatting?
-- **Tone Shifts**: Does the emotional tone change? (analyzed by Gemini)
+- **Tone Shifts**: Does the emotional tone change? (analyzed by Nova AI)
 - **Vocabulary Changes**: Do you substitute words or change complexity?
 - **Phrase Patterns**: What phrases do you consistently add or remove?
 
@@ -863,6 +873,74 @@ Authorization: Bearer <jwt_token>
 - usageCount, isDefault, createdBy
 
 ## 🔄 Migration Guide for Existing Users
+
+### Migrating from Gemini to Nova AI
+
+If you're upgrading from a Gemini-based version, follow these steps:
+
+#### 1. Update Environment Variables
+
+Replace Gemini configuration with Nova configuration in `backend/.env`:
+
+```bash
+# Remove (or comment out):
+# GEMINI_API_KEY=your_gemini_api_key
+
+# Add:
+AWS_BEDROCK_REGION=us-east-1
+AWS_BEDROCK_MODEL_ID=us.amazon.nova-pro-v1:0
+AWS_BEARER_TOKEN_BEDROCK=your_aws_bedrock_api_key
+```
+
+#### 2. Get AWS Bedrock API Key
+
+1. Go to [AWS Console](https://console.aws.amazon.com/)
+2. Navigate to Amazon Bedrock
+3. Generate an API key (Bearer Token)
+4. Models are auto-enabled on first use (no manual activation needed)
+
+#### 3. Update Dependencies
+
+```bash
+# Install AWS SDK
+cd backend
+npm install @aws-sdk/client-bedrock-runtime
+
+# Reinstall all dependencies
+cd ..
+npm run install:all
+```
+
+#### 4. Restart Application
+
+```bash
+# Stop current processes (Ctrl+C)
+# Start with new configuration
+npm run dev
+```
+
+#### 5. Verify Migration
+
+- Check backend logs for: `✓ Using AWS Bedrock authentication: API Key`
+- Generate content and look for: `[INFO] Nova API Call`
+- Verify content quality matches or exceeds Gemini
+
+#### 6. Monitor Costs
+
+- AWS Bedrock pricing differs from Gemini
+- Nova Pro: ~$0.80 per 1M input tokens, ~$3.20 per 1M output tokens
+- Monitor usage at: https://console.aws.amazon.com/billing/
+- Consider Nova Lite for cost savings (10x cheaper)
+
+**Note:** The `@google/genai` package is kept for easy rollback if needed. Remove after confirming stability:
+```bash
+cd backend
+npm uninstall @google/genai
+```
+
+---
+
+### Migrating to Voice Engine
 
 If you're upgrading from a version without the Voice Engine, follow these steps:
 
@@ -1183,13 +1261,12 @@ curl http://localhost:3001/api/admin/queue-health
 
 ### General Issues
 
-**Problem: "Gemini API rate limit exceeded"**
+**Problem: "Nova API rate limit exceeded"**
 
 **Solution:**
 ```bash
-# Free tier limits:
-# - 60 requests per minute
-# - 1500 requests per day
+# AWS Bedrock rate limits vary by region and account
+# Check your AWS Bedrock quotas in AWS Console
 
 # Reduce concurrent operations
 LEARNING_QUEUE_CONCURRENCY=2
@@ -1198,6 +1275,8 @@ SNAPSHOT_PARALLEL_BATCH_SIZE=2
 # Increase cache TTL to reduce API calls
 SNAPSHOT_CACHE_TTL_HOURS=48
 PROFILE_CACHE_TTL_SECONDS=7200
+
+# Monitor usage in AWS Billing Dashboard
 ```
 
 **Problem: "MongoDB connection timeout"**
@@ -1453,14 +1532,14 @@ LEARNING_RATE_LIMIT_MINUTES=10
 - Learning job processing time (alert if > 60s)
 - Profile cache hit rate (should be > 80%)
 - Worker process health
-- Gemini API rate limits
-- **Snapshot generation success rate** (NEW)
-- **Average selection time** (NEW - should be < 5s)
-- **Average rendering time** (NEW - should be < 3s)
-- **Gemini AI fallback rate** (NEW - should be < 10%)
-- **Storage usage** (NEW - track disk/S3 usage)
-- **Image rendering failures** (NEW - alert if > 5%)
-- **Puppeteer crashes** (NEW - alert immediately)
+- AWS Bedrock API usage and costs
+- **Snapshot generation success rate**
+- **Average selection time** (should be < 5s)
+- **Average rendering time** (should be < 3s)
+- **Nova AI fallback rate** (should be < 10%)
+- **Storage usage** (track disk/S3 usage)
+- **Image rendering failures** (alert if > 5%)
+- **Puppeteer crashes** (alert immediately)
 
 **Health Checks:**
 ```bash
@@ -1544,7 +1623,7 @@ ISC
 
 ## 🙏 Acknowledgments
 
-- **Gemini AI** by Google for powerful content generation
+- **Amazon Nova AI** via AWS Bedrock for powerful content generation
 - **GitHub** for OAuth and repository API
 - **MongoDB** for flexible data storage
 - **Raycast** for UI design inspiration

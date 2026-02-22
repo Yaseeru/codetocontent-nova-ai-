@@ -29,8 +29,8 @@ export class FeedbackLearningEngine {
      private readonly BATCH_WINDOW_MS = LEARNING_CONFIG.BATCH_WINDOW_MS;
      private readonly MIN_EDITS_FOR_MAJOR_CHANGES = LEARNING_CONFIG.MIN_EDITS_FOR_MAJOR_CHANGES;
 
-     constructor(apiKey: string) {
-          this.styleDeltaService = new StyleDeltaExtractionService(apiKey);
+     constructor() {
+          this.styleDeltaService = new StyleDeltaExtractionService();
           this.rateLimitMap = new Map();
           this.editBatchMap = new Map();
      }

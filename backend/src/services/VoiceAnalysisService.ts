@@ -1,6 +1,6 @@
-import { GoogleGenAI } from '@google/genai';
+import { NovaService, NovaResponse } from './NovaService';
 import { StyleProfile, VoiceType, VocabularyLevel, ProfileSource } from '../models/User';
-import { logger } from './LoggerService';
+import { logger, LogLevel } from './LoggerService';
 import { VALIDATION_CONFIG, VOICE_ANALYSIS_CONFIG, MONITORING_CONFIG } from '../config/constants';
 const pdfParse = require('pdf-parse');
 
@@ -16,7 +16,7 @@ export interface AnalyzeFileParams {
      userId?: string;
 }
 
-export interface GeminiStyleResponse {
+export interface NovaStyleResponse {
      voiceType: VoiceType;
      tone: {
           formality: number;
@@ -46,12 +46,10 @@ export interface GeminiStyleResponse {
 }
 
 export class VoiceAnalysisService {
-     private ai: GoogleGenAI;
-     private apiKey: string;
+     private novaService: NovaService;
 
-     constructor(apiKey: string) {
-          this.apiKey = apiKey;
-          this.ai = new GoogleGenAI({ apiKey });
+     constructor() {
+          this.novaService = new NovaService();
      }
 
      /**
@@ -65,22 +63,22 @@ export class VoiceAnalysisService {
                throw new Error(`Minimum ${VALIDATION_CONFIG.TEXT_ANALYSIS_MIN_CHARS} characters required for text analysis`);
           }
 
-          // Extract style using Gemini with retry logic
-          const geminiResponse = await this.extractStyleWithRetry(text, userId);
+          // Extract style using Nova with retry logic
+          const NovaResponse = await this.extractStyleWithRetry(text, userId);
 
           // Track profile creation
           logger.trackProfileCreation();
 
           // Convert to StyleProfile
           const styleProfile: StyleProfile = {
-               voiceType: geminiResponse.voiceType,
-               tone: geminiResponse.tone,
-               writingTraits: geminiResponse.writingTraits,
-               structurePreferences: geminiResponse.structurePreferences,
-               vocabularyLevel: geminiResponse.vocabularyLevel,
-               commonPhrases: geminiResponse.commonPhrases,
-               bannedPhrases: geminiResponse.bannedPhrases,
-               samplePosts: geminiResponse.sampleExcerpts,
+               voiceType: NovaResponse.voiceType,
+               tone: NovaResponse.tone,
+               writingTraits: NovaResponse.writingTraits,
+               structurePreferences: NovaResponse.structurePreferences,
+               vocabularyLevel: NovaResponse.vocabularyLevel,
+               commonPhrases: NovaResponse.commonPhrases,
+               bannedPhrases: NovaResponse.bannedPhrases,
+               samplePosts: NovaResponse.sampleExcerpts,
                learningIterations: 0,
                lastUpdated: new Date(),
                profileSource: 'manual' as ProfileSource,
@@ -110,22 +108,22 @@ export class VoiceAnalysisService {
                throw new Error(`File must contain at least ${VALIDATION_CONFIG.FILE_ANALYSIS_MIN_CHARS} characters`);
           }
 
-          // Extract style using Gemini with retry logic
-          const geminiResponse = await this.extractStyleWithRetry(extractedText, userId);
+          // Extract style using Nova with retry logic
+          const NovaResponse = await this.extractStyleWithRetry(extractedText, userId);
 
           // Track profile creation
           logger.trackProfileCreation();
 
           // Convert to StyleProfile
           const styleProfile: StyleProfile = {
-               voiceType: geminiResponse.voiceType,
-               tone: geminiResponse.tone,
-               writingTraits: geminiResponse.writingTraits,
-               structurePreferences: geminiResponse.structurePreferences,
-               vocabularyLevel: geminiResponse.vocabularyLevel,
-               commonPhrases: geminiResponse.commonPhrases,
-               bannedPhrases: geminiResponse.bannedPhrases,
-               samplePosts: geminiResponse.sampleExcerpts,
+               voiceType: NovaResponse.voiceType,
+               tone: NovaResponse.tone,
+               writingTraits: NovaResponse.writingTraits,
+               structurePreferences: NovaResponse.structurePreferences,
+               vocabularyLevel: NovaResponse.vocabularyLevel,
+               commonPhrases: NovaResponse.commonPhrases,
+               bannedPhrases: NovaResponse.bannedPhrases,
+               samplePosts: NovaResponse.sampleExcerpts,
                learningIterations: 0,
                lastUpdated: new Date(),
                profileSource: 'file' as ProfileSource,
@@ -255,20 +253,20 @@ export class VoiceAnalysisService {
      }
 
      /**
-      * Extract style from text using Gemini with retry logic
+      * Extract style from text using Nova with retry logic
       */
      private async extractStyleWithRetry(
           text: string,
           userId: string = 'unknown',
           maxAttempts: number = 3
-     ): Promise<GeminiStyleResponse> {
+     ): Promise<NovaStyleResponse> {
           let lastError: Error | null = null;
 
           for (let attempt = 1; attempt <= maxAttempts; attempt++) {
                try {
                     const prompt = this.buildStyleExtractionPrompt(text);
-                    const response = await this.callGeminiAPI(prompt, userId);
-                    const parsed = this.parseGeminiStyleResponse(response);
+                    const response = await this.callNovaAPI(prompt, userId);
+                    const parsed = this.parseNovaStyleResponse(response);
                     return parsed;
                } catch (error: any) {
                     lastError = error;
@@ -290,7 +288,7 @@ export class VoiceAnalysisService {
      }
 
      /**
-      * Build Gemini prompt for style extraction
+      * Build Nova prompt for style extraction
       */
      private buildStyleExtractionPrompt(text: string): string {
           // Limit text to avoid token limits
@@ -344,37 +342,34 @@ IMPORTANT:
      }
 
      /**
-      * Call Gemini API with prompt
+      * Call Nova API with prompt
       */
-     private async callGeminiAPI(prompt: string, userId: string = 'unknown'): Promise<string> {
+     private async callNovaAPI(prompt: string, userId: string = 'unknown'): Promise<string> {
           const startTime = Date.now();
           let success = false;
           let errorMessage: string | undefined;
 
           try {
-               const response = await this.ai.models.generateContent({
-                    model: 'gemini-2.0-flash-exp',
-                    contents: prompt,
+               const response = await this.novaService.generateContent({
+                    prompt,
+                    temperature: 0.7,
+                    maxTokens: 4096
                });
 
                if (!response.text) {
-                    throw new Error('Gemini API returned empty response');
+                    throw new Error('Nova API returned empty response');
                }
 
                success = true;
                const latencyMs = Date.now() - startTime;
 
-               // Estimate token usage (rough approximation)
-               const promptTokens = Math.ceil(prompt.split(/\s+/).length * MONITORING_CONFIG.TOKEN_ESTIMATION_MULTIPLIER);
-               const completionTokens = Math.ceil(response.text.split(/\s+/).length * MONITORING_CONFIG.TOKEN_ESTIMATION_MULTIPLIER);
-
-               // Log Gemini API call
-               logger.logGeminiAPICall({
+               // Log Nova API call
+               logger.log(LogLevel.INFO, 'Nova API Call', {
                     operation: 'style_analysis',
                     userId,
-                    promptTokens,
-                    completionTokens,
-                    totalTokens: promptTokens + completionTokens,
+                    inputTokens: response.inputTokens,
+                    outputTokens: response.outputTokens,
+                    totalTokens: response.totalTokens,
                     latencyMs,
                     success: true,
                     timestamp: new Date(),
@@ -387,12 +382,9 @@ IMPORTANT:
                const latencyMs = Date.now() - startTime;
 
                // Log failed API call
-               logger.logGeminiAPICall({
+               logger.log(LogLevel.ERROR, 'Nova API Call Failed', {
                     operation: 'style_analysis',
                     userId,
-                    promptTokens: Math.ceil(prompt.split(/\s+/).length * MONITORING_CONFIG.TOKEN_ESTIMATION_MULTIPLIER),
-                    completionTokens: 0,
-                    totalTokens: Math.ceil(prompt.split(/\s+/).length * MONITORING_CONFIG.TOKEN_ESTIMATION_MULTIPLIER),
                     latencyMs,
                     success: false,
                     error: errorMessage,
@@ -400,19 +392,19 @@ IMPORTANT:
                });
 
                if (error.message?.includes('429')) {
-                    throw new Error('Gemini API rate limit exceeded. Please try again later.');
+                    throw new Error('Nova API rate limit exceeded. Please try again later.');
                }
                if (error.message?.includes('401') || error.message?.includes('API key')) {
-                    throw new Error('Invalid Gemini API key.');
+                    throw new Error('Invalid Nova API key.');
                }
-               throw new Error(`Gemini API error: ${error.message || 'Unknown error'}`);
+               throw new Error(`Nova API error: ${error.message || 'Unknown error'}`);
           }
      }
 
      /**
-      * Parse Gemini response into GeminiStyleResponse
+      * Parse Nova response into NovaStyleResponse
       */
-     private parseGeminiStyleResponse(response: string): GeminiStyleResponse {
+     private parseNovaStyleResponse(response: string): NovaStyleResponse {
           try {
                // Remove markdown code blocks if present
                let cleanedResponse = response.trim();
@@ -425,21 +417,21 @@ IMPORTANT:
                const parsed = JSON.parse(cleanedResponse);
 
                // Validate required fields
-               this.validateGeminiResponse(parsed);
+               this.validateNovaResponse(parsed);
 
-               return parsed as GeminiStyleResponse;
+               return parsed as NovaStyleResponse;
           } catch (error) {
                if (error instanceof SyntaxError) {
-                    throw new Error(`Failed to parse Gemini response as JSON: ${error.message}`);
+                    throw new Error(`Failed to parse Nova response as JSON: ${error.message}`);
                }
                throw error;
           }
      }
 
      /**
-      * Validate Gemini response structure
+      * Validate Nova response structure
       */
-     private validateGeminiResponse(parsed: any): void {
+     private validateNovaResponse(parsed: any): void {
           if (!parsed.voiceType || typeof parsed.voiceType !== 'string') {
                throw new Error('Missing or invalid voiceType');
           }

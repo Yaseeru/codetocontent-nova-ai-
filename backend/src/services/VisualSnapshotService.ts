@@ -1,4 +1,4 @@
-import { GoogleGenAI } from '@google/genai';
+import { NovaService, NovaResponse } from './NovaService';
 import mongoose from 'mongoose';
 import { CodeSnapshot, ICodeSnapshot } from '../models/CodeSnapshot';
 import { Repository } from '../models/Repository';
@@ -36,9 +36,9 @@ export interface GenerationOptions {
 }
 
 /**
- * Gemini AI response for code analysis
+ * Nova AI response for code analysis
  */
-interface GeminiCodeAnalysisResponse {
+interface NovaCodeAnalysisResponse {
      selectionScore: number;
      selectionReason: string;
      complexity: 'low' | 'medium' | 'high';
@@ -50,10 +50,10 @@ interface GeminiCodeAnalysisResponse {
 
 /**
  * Service for generating and managing code snapshot images
- * Leverages Gemini AI for intelligent snippet selection
+ * Leverages Nova AI for intelligent snippet selection
  */
 export class VisualSnapshotService {
-     private ai: GoogleGenAI;
+     private novaService: NovaService;
      private cacheService: CacheService;
      private snippetSelectionService: SnippetSelectionService;
      private imageRenderingService: ImageRenderingService;
@@ -61,11 +61,10 @@ export class VisualSnapshotService {
      private logger: LoggerService;
 
      constructor(
-          geminiApiKey: string,
           cacheService: CacheService,
           storageService?: IStorageService
      ) {
-          this.ai = new GoogleGenAI({ apiKey: geminiApiKey });
+          this.novaService = new NovaService();
           this.cacheService = cacheService;
           this.snippetSelectionService = new SnippetSelectionService();
           this.imageRenderingService = new ImageRenderingService();
@@ -221,7 +220,7 @@ export class VisualSnapshotService {
                );
 
                // PHASE 3: AI scoring (existing, but now with real code)
-               this.logger.log(LogLevel.INFO, 'Phase 3: Scoring candidates with Gemini AI');
+               this.logger.log(LogLevel.INFO, 'Phase 3: Scoring candidates with Nova AI');
 
                // Check cache first for snippet selection results
                const selectionCacheKey = `${repositoryId}:${latestCommitSha}`;
@@ -580,7 +579,7 @@ export class VisualSnapshotService {
      }
 
      /**
-      * Score a snippet using Gemini AI
+      * Score a snippet using Nova AI
       * Falls back to heuristic scoring if AI is unavailable
       * Caches AI analysis results to reduce redundant API calls
       */
@@ -608,22 +607,19 @@ export class VisualSnapshotService {
                // Build the analysis prompt
                const prompt = this.buildCodeAnalysisPrompt(snippet, context);
 
-               // Call Gemini AI with retry logic
+               // Call Nova AI with retry logic
                const responseText = await this.retryWithBackoff(async () => {
-                    const response = await this.ai.models.generateContent({
-                         model: 'gemini-1.5-flash',
-                         contents: prompt,
+                    const response: NovaResponse = await this.novaService.generateContent({
+                         prompt,
+                         temperature: 0.7,
+                         maxTokens: 2048
                     });
-
-                    if (!response.text) {
-                         throw new Error('Gemini API returned empty response');
-                    }
 
                     return response.text;
                });
 
                // Parse the response
-               const analysis = this.parseGeminiResponse(responseText);
+               const analysis = this.parseNovaResponse(responseText);
 
                // Cache the analysis result
                await this.cacheService.cacheSnapshotAnalysis(cacheKey, {
@@ -664,7 +660,7 @@ export class VisualSnapshotService {
      }
 
      /**
-      * Build Gemini AI prompt for code analysis
+      * Build Nova AI prompt for code analysis
       */
      private buildCodeAnalysisPrompt(
           snippet: SnippetCandidate,
@@ -715,9 +711,9 @@ Respond ONLY with valid JSON.`;
      }
 
      /**
-      * Parse Gemini AI response
+      * Parse Nova AI response
       */
-     private parseGeminiResponse(responseText: string): GeminiCodeAnalysisResponse {
+     private parseNovaResponse(responseText: string): NovaCodeAnalysisResponse {
           try {
                // Remove markdown code blocks if present
                const cleanedText = responseText
@@ -746,9 +742,9 @@ Respond ONLY with valid JSON.`;
                     Math.min(SNAPSHOT_CONFIG.SCORE_MAX, parsed.selectionScore)
                );
 
-               return parsed as GeminiCodeAnalysisResponse;
+               return parsed as NovaCodeAnalysisResponse;
           } catch (error: any) {
-               throw new Error(`Failed to parse Gemini response: ${error.message}`);
+               throw new Error(`Failed to parse Nova response: ${error.message}`);
           }
      }
 
@@ -905,7 +901,7 @@ Respond ONLY with valid JSON.`;
      private handleError(error: any): Error {
           if (error.message?.includes('GitHub')) {
                return new Error('Unable to access repository. Please check permissions.');
-          } else if (error.message?.includes('Gemini') || error.message?.includes('AI')) {
+          } else if (error.message?.includes('Nova') || error.message?.includes('AI')) {
                return new Error('AI analysis temporarily unavailable. Using fallback scoring.');
           } else if (error.message?.includes('render') || error.message?.includes('image')) {
                return new Error('Image generation failed. Please try again later.');

@@ -16,6 +16,7 @@
      "author": "",
      "license": "ISC",
      "dependencies": {
+          "@aws-sdk/client-bedrock-runtime": "^3.995.0",
           "@aws-sdk/client-s3": "^3.972.0",
           "@aws-sdk/s3-request-presigner": "^3.972.0",
           "@google/genai": "^1.35.0",
@@ -35,7 +36,7 @@
           "puppeteer": "^24.35.0",
           "rate-limit-redis": "^4.2.0",
           "sharp": "^0.34.5",
-          "shiki": "^3.21.0"
+          "shiki": "^0.14.7"
      },
      "devDependencies": {
           "@types/cors": "^2.8.17",

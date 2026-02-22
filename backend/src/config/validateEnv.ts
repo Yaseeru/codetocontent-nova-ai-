@@ -11,7 +11,8 @@ interface RequiredEnvVars {
      GITHUB_CLIENT_ID: string;
      GITHUB_CLIENT_SECRET: string;
      JWT_SECRET: string;
-     GEMINI_API_KEY: string;
+     AWS_BEDROCK_REGION: string;
+     AWS_BEDROCK_MODEL_ID: string;
      REDIS_URL: string;
 }
 
@@ -26,7 +27,8 @@ export function validateEnvironmentVariables(): void {
           'GITHUB_CLIENT_ID',
           'GITHUB_CLIENT_SECRET',
           'JWT_SECRET',
-          'GEMINI_API_KEY',
+          'AWS_BEDROCK_REGION',
+          'AWS_BEDROCK_MODEL_ID',
           'REDIS_URL'
      ];
 
@@ -46,7 +48,25 @@ export function validateEnvironmentVariables(): void {
           process.exit(1);
      }
 
+     // Validate AWS Bedrock authentication (either API key or IAM credentials)
+     const hasApiKey = !!process.env.AWS_BEARER_TOKEN_BEDROCK;
+     const hasIamCreds = !!(process.env.AWS_ACCESS_KEY_ID && process.env.AWS_SECRET_ACCESS_KEY);
+
+     if (!hasApiKey && !hasIamCreds) {
+          logger.log(LogLevel.ERROR, '✗ Missing AWS Bedrock authentication', {
+               help: 'Provide either AWS_BEARER_TOKEN_BEDROCK or AWS_ACCESS_KEY_ID + AWS_SECRET_ACCESS_KEY',
+               troubleshooting: [
+                    '1. For API key: Generate in Bedrock console → API keys',
+                    '2. For IAM: Create IAM user with Bedrock permissions',
+                    '3. Add credentials to .env file',
+                    '4. See NOVA_MIGRATION_GUIDE.md for detailed instructions'
+               ]
+          });
+          process.exit(1);
+     }
+
      logger.log(LogLevel.INFO, '✓ All required environment variables present');
+     logger.log(LogLevel.INFO, `✓ Using AWS Bedrock authentication: ${hasApiKey ? 'API Key' : 'IAM Credentials'}`);
 
      // Validate optional snapshot configuration
      validateSnapshotConfiguration();

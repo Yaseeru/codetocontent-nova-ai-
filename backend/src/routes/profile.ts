@@ -43,15 +43,7 @@ router.post('/analyze-text', strictRateLimiter, upload.single('file'), validateT
                });
           }
 
-          const geminiApiKey = process.env.GEMINI_API_KEY;
-          if (!geminiApiKey) {
-               return res.status(500).json({
-                    error: 'Configuration error',
-                    message: 'Gemini API key not configured',
-               });
-          }
-
-          const voiceAnalysisService = new VoiceAnalysisService(geminiApiKey);
+          const voiceAnalysisService = new VoiceAnalysisService();
           const profileEvolutionService = new ProfileEvolutionService();
 
           let styleProfile;

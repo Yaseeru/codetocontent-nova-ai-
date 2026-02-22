@@ -1,4 +1,4 @@
-import { GoogleGenAI } from '@google/genai';
+import { NovaService, NovaResponse } from './NovaService';
 import mongoose from 'mongoose';
 import { Analysis, IAnalysis, IRawSignals } from '../models/Analysis';
 import { Repository } from '../models/Repository';
@@ -24,12 +24,10 @@ export interface RepositorySignals {
 }
 
 export class AnalysisService {
-     private ai: GoogleGenAI;
-     private apiKey: string;
+     private novaService: NovaService;
 
-     constructor(apiKey: string) {
-          this.apiKey = apiKey;
-          this.ai = new GoogleGenAI({ apiKey });
+     constructor() {
+          this.novaService = new NovaService();
      }
 
      /**
@@ -62,10 +60,10 @@ export class AnalysisService {
           const prompt = this.constructAnalysisPrompt(signals, repository.name, repository.description);
 
           // Call Gemini API
-          const analysisResult = await this.callGeminiAPI(prompt);
+          const analysisResult = await this.callNovaAPI(prompt);
 
           // Parse AI response
-          const parsedAnalysis = this.parseGeminiResponse(analysisResult);
+          const parsedAnalysis = this.parseNovaResponse(analysisResult);
 
           // Prepare raw signals for storage
           const rawSignals: IRawSignals = {
@@ -125,7 +123,7 @@ export class AnalysisService {
      }
 
      /**
-      * Construct structured prompt for Gemini API
+      * Construct structured prompt for Nova API
       */
      private constructAnalysisPrompt(
           signals: RepositorySignals,
@@ -190,35 +188,32 @@ Respond ONLY with valid JSON. Do not include any markdown formatting or code blo
      }
 
      /**
-      * Call Gemini API with analysis prompt
+      * Call Nova API with analysis prompt
       */
-     private async callGeminiAPI(prompt: string): Promise<string> {
+     private async callNovaAPI(prompt: string): Promise<string> {
           try {
-               const response = await this.ai.models.generateContent({
-                    model: 'gemini-3-flash-preview',
-                    contents: prompt,
+               const response: NovaResponse = await this.novaService.generateContent({
+                    prompt,
+                    temperature: 0.7,
+                    maxTokens: 4096
                });
-
-               if (!response.text) {
-                    throw new Error('Gemini API returned empty response');
-               }
 
                return response.text;
           } catch (error: any) {
-               if (error.message?.includes('429')) {
-                    throw new Error('Gemini API rate limit exceeded. Please try again later.');
+               if (error.message?.includes('rate limit')) {
+                    throw new Error('Nova API rate limit exceeded. Please try again later.');
                }
-               if (error.message?.includes('401') || error.message?.includes('API key')) {
-                    throw new Error('Invalid Gemini API key.');
+               if (error.message?.includes('access denied') || error.message?.includes('credentials')) {
+                    throw new Error('Invalid Nova API credentials. Check your AWS Bedrock configuration.');
                }
-               throw new Error(`Gemini API error: ${error.message || 'Unknown error'}`);
+               throw new Error(`Nova API error: ${error.message || 'Unknown error'}`);
           }
      }
 
      /**
-      * Parse Gemini response into structured Summary
+      * Parse Nova response into structured Summary
       */
-     private parseGeminiResponse(response: string): AnalysisResult {
+     private parseNovaResponse(response: string): AnalysisResult {
           try {
                // Remove markdown code blocks if present
                let cleanedResponse = response.trim();

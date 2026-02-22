@@ -1,5 +1,5 @@
 import puppeteer, { Browser, Page } from 'puppeteer';
-import { codeToHtml } from 'shiki';
+import { getHighlighter, Highlighter } from 'shiki';
 import sharp from 'sharp';
 import { LoggerService, LogLevel } from './LoggerService';
 
@@ -53,6 +53,7 @@ export class ImageRenderingService {
      private readonly maxPages = 3;
      private isInitialized = false;
      private logger: LoggerService;
+     private highlighter: Highlighter | null = null;
 
      constructor() {
           this.logger = LoggerService.getInstance();
@@ -70,6 +71,12 @@ export class ImageRenderingService {
 
           try {
                this.logger.log(LogLevel.INFO, 'Initializing ImageRenderingService with Puppeteer');
+
+               // Initialize Shiki highlighter
+               this.highlighter = await getHighlighter({
+                    themes: ['nord', 'dracula', 'github-dark', 'monokai', 'one-dark-pro'],
+                    langs: ['typescript', 'javascript', 'python', 'go', 'rust', 'java', 'cpp', 'c', 'csharp', 'ruby', 'php', 'swift', 'kotlin', 'scala', 'bash', 'sql', 'html', 'css', 'json', 'yaml', 'xml', 'markdown']
+               });
 
                // Launch browser with optimized settings for headless rendering
                this.browser = await puppeteer.launch({
@@ -266,6 +273,11 @@ export class ImageRenderingService {
                     return '<pre><code></code></pre>';
                }
 
+               // Check if highlighter is initialized
+               if (!this.highlighter) {
+                    throw new Error('Highlighter not initialized. Call initialize() first.');
+               }
+
                // Auto-detect language
                const detectedLanguage = this.detectLanguage(language);
 
@@ -276,11 +288,9 @@ export class ImageRenderingService {
                });
 
                // Generate syntax-highlighted HTML using Shiki
-               const html = await codeToHtml(code, {
+               const html = this.highlighter.codeToHtml(code, {
                     lang: detectedLanguage,
-                    theme: theme,
-                    // Use inline styles for better rendering in Puppeteer
-                    structure: 'inline'
+                    theme: theme
                });
 
                this.logger.log(LogLevel.DEBUG, 'HTML generation successful', {

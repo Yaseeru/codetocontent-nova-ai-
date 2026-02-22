@@ -298,8 +298,7 @@ export class EditMetadataStorageService {
 
                // Import StyleDeltaExtractionService for delta extraction
                const { StyleDeltaExtractionService } = await import('./StyleDeltaExtractionService');
-               const apiKey = process.env.GEMINI_API_KEY || '';
-               const deltaService = new StyleDeltaExtractionService(apiKey);
+               const deltaService = new StyleDeltaExtractionService();
 
                // Extract deltas for each edited tweet
                for (const editedTweet of editedTweets) {

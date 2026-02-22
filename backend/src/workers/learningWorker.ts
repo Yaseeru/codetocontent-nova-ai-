@@ -15,8 +15,7 @@ const redisConnection = {
 const CONCURRENCY = parseInt(process.env.LEARNING_QUEUE_CONCURRENCY || '5', 10);
 
 // Initialize FeedbackLearningEngine
-const geminiApiKey = process.env.GEMINI_API_KEY || '';
-const feedbackEngine = new FeedbackLearningEngine(geminiApiKey);
+const feedbackEngine = new FeedbackLearningEngine();
 
 // Process learning job function
 async function processLearningJob(job: Job<LearningJobData>): Promise<void> {

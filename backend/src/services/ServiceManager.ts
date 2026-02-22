@@ -42,17 +42,11 @@ export class ServiceManager {
                this.logger.log(LogLevel.INFO, 'Initializing ServiceManager');
 
                // Initialize VisualSnapshotService
-               const geminiApiKey = process.env.GEMINI_API_KEY;
-               if (!geminiApiKey) {
-                    throw new Error('GEMINI_API_KEY not found in environment variables');
-               }
-
                const cacheService = new CacheService();
                const storageService = this.createStorageService();
                this.storageService = storageService;
 
                this.visualSnapshotService = new VisualSnapshotService(
-                    geminiApiKey,
                     cacheService,
                     storageService
                );

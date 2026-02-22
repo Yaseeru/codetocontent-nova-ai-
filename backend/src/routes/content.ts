@@ -91,15 +91,7 @@ router.post('/generate', strictRateLimiter, validateContentGeneration, async (re
           }
 
           // Initialize content generation service
-          const geminiApiKey = process.env.GEMINI_API_KEY;
-          if (!geminiApiKey) {
-               return res.status(500).json({
-                    error: 'Configuration error',
-                    message: 'Gemini API key not configured',
-               });
-          }
-
-          const contentService = new ContentGenerationService(geminiApiKey);
+          const contentService = new ContentGenerationService();
 
           // Generate content
           const content = await contentService.generateContent({
@@ -220,15 +212,7 @@ router.post('/refine', async (req: Request, res: Response) => {
           }
 
           // Initialize content generation service
-          const geminiApiKey = process.env.GEMINI_API_KEY;
-          if (!geminiApiKey) {
-               return res.status(500).json({
-                    error: 'Configuration error',
-                    message: 'Gemini API key not configured',
-               });
-          }
-
-          const contentService = new ContentGenerationService(geminiApiKey);
+          const contentService = new ContentGenerationService();
 
           // Refine content
           const refinedContent = await contentService.refineContent({
@@ -339,18 +323,10 @@ router.post('/:id/save-edits', defaultRateLimiter, validateSaveEdits, async (req
           }
 
           // Initialize services
-          const geminiApiKey = process.env.GEMINI_API_KEY;
-          if (!geminiApiKey) {
-               return res.status(500).json({
-                    error: 'Configuration error',
-                    message: 'Gemini API key not configured',
-               });
-          }
-
           const { StyleDeltaExtractionService } = await import('../services/StyleDeltaExtractionService');
           const { FeedbackLearningEngine } = await import('../services/FeedbackLearningEngine');
 
-          const styleDeltaService = new StyleDeltaExtractionService(geminiApiKey);
+          const styleDeltaService = new StyleDeltaExtractionService();
 
           if (isThread) {
                // Handle thread edits
@@ -404,7 +380,7 @@ router.post('/:id/save-edits', defaultRateLimiter, validateSaveEdits, async (req
 
                // Queue learning job for each edited tweet
                try {
-                    const learningEngine = new FeedbackLearningEngine(geminiApiKey);
+                    const learningEngine = new FeedbackLearningEngine();
                     // Queue a single learning job for the thread
                     // The learning engine will process all tweet edits together
                     await learningEngine.queueLearningJob(contentId, req.user.userId);
@@ -455,7 +431,7 @@ router.post('/:id/save-edits', defaultRateLimiter, validateSaveEdits, async (req
 
                // Queue asynchronous learning job
                try {
-                    const learningEngine = new FeedbackLearningEngine(geminiApiKey);
+                    const learningEngine = new FeedbackLearningEngine();
                     await learningEngine.queueLearningJob(contentId, req.user.userId);
                } catch (learningError) {
                     console.error('Failed to queue learning job:', learningError);
@@ -508,3 +484,4 @@ router.post('/:id/save-edits', defaultRateLimiter, validateSaveEdits, async (req
 });
 
 export default router;
+

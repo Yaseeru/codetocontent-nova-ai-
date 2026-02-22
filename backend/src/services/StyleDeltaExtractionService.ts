@@ -1,4 +1,4 @@
-import { GoogleGenAI } from '@google/genai';
+import { NovaService, NovaResponse } from './NovaService';
 
 export interface StyleDelta {
      sentenceLengthDelta: number;
@@ -29,12 +29,10 @@ export interface DeltaMetrics {
 }
 
 export class StyleDeltaExtractionService {
-     private ai: GoogleGenAI;
-     private apiKey: string;
+     private novaService: NovaService;
 
-     constructor(apiKey: string) {
-          this.apiKey = apiKey;
-          this.ai = new GoogleGenAI({ apiKey });
+     constructor() {
+          this.novaService = new NovaService();
      }
 
      /**
@@ -56,7 +54,7 @@ export class StyleDeltaExtractionService {
           // Extract phrases added and removed
           const { phrasesAdded, phrasesRemoved } = this.extractPhraseChanges(original, edited);
 
-          // Classify tone shift using Gemini
+          // Classify tone shift using Nova
           const toneShift = await this.classifyToneShift(original, edited);
 
           return {
@@ -403,21 +401,21 @@ export class StyleDeltaExtractionService {
      }
 
      /**
-      * Classify tone shift using Gemini
+      * Classify tone shift using Nova
       */
      private async classifyToneShift(original: string, edited: string): Promise<string> {
           try {
                const prompt = this.buildToneShiftPrompt(original, edited);
-               const response = await this.callGeminiAPI(prompt);
+               const response = await this.callNovaAPI(prompt);
                return this.parseToneShiftResponse(response);
           } catch (error: any) {
-               // If Gemini fails, return a default value
+               // If Nova fails, return a default value
                return 'no change';
           }
      }
 
      /**
-      * Build Gemini prompt for tone shift classification
+      * Build Nova prompt for tone shift classification
       */
      private buildToneShiftPrompt(original: string, edited: string): string {
           // Limit text length to avoid token limits
@@ -448,27 +446,24 @@ Respond with ONLY the category name, nothing else.`;
      }
 
      /**
-      * Call Gemini API with prompt
+      * Call Nova API with prompt
       */
-     private async callGeminiAPI(prompt: string): Promise<string> {
+     private async callNovaAPI(prompt: string): Promise<string> {
           try {
-               const response = await this.ai.models.generateContent({
-                    model: 'gemini-2.0-flash-exp',
-                    contents: prompt,
+               const response: NovaResponse = await this.novaService.generateContent({
+                    prompt,
+                    temperature: 0.7,
+                    maxTokens: 2048
                });
-
-               if (!response.text) {
-                    throw new Error('Gemini API returned empty response');
-               }
 
                return response.text;
           } catch (error: any) {
-               throw new Error(`Gemini API error: ${error.message || 'Unknown error'}`);
+               throw new Error(`Nova API error: ${error.message || 'Unknown error'}`);
           }
      }
 
      /**
-      * Parse tone shift response from Gemini
+      * Parse tone shift response from Nova
       */
      private parseToneShiftResponse(response: string): string {
           const cleaned = response.trim().toLowerCase();
